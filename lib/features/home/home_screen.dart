@@ -1,33 +1,26 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Temporary signed-in screen until wallet pairing is built.
-class HomeScreen extends StatefulWidget {
+import 'dashboard_data.dart';
+import 'money.dart';
+
+class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final data = ref.watch(dashboardProvider);
 
-class _HomeScreenState extends State<HomeScreen> {
-  late final Future<String> _name = _loadName();
-
-  Future<String> _loadName() async {
-    final client = Supabase.instance.client;
-    final row = await client
-        .from('users')
-        .select('display_name')
-        .eq('id', client.auth.currentUser!.id)
-        .single();
-    return row['display_name'] as String;
-  }
-
-  @override
-  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Couple Wallet'),
         actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            icon: const Icon(Icons.refresh),
+            onPressed: () => ref.invalidate(dashboardProvider),
+          ),
           IconButton(
             tooltip: 'Sign out',
             icon: const Icon(Icons.logout),
@@ -35,18 +28,68 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      body: Center(
-        child: FutureBuilder<String>(
-          future: _name,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return const Text('Could not load your profile.');
-            }
-            if (!snapshot.hasData) return const CircularProgressIndicator();
-            return Text('Signed in as ${snapshot.data}');
-          },
+      body: data.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (_, _) => const Center(
+          child: Text('Could not load the dashboard. Tap refresh to retry.'),
+        ),
+        data: (dashboard) => RefreshIndicator(
+          onRefresh: () => ref.refresh(dashboardProvider.future),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(16),
+                children: _content(context, dashboard),
+              ),
+            ),
+          ),
         ),
       ),
     );
+  }
+
+  List<Widget> _content(BuildContext context, DashboardData dashboard) {
+    final text = Theme.of(context).textTheme;
+    final report = dashboard.report;
+
+    Widget row(String label, String value) => ListTile(
+          title: Text(label),
+          trailing: Text(value, style: text.titleMedium),
+        );
+
+    return [
+      Text('Balance this month', style: text.titleMedium),
+      Text(formatRupees(report['balance'] as num), style: text.displaySmall),
+      row('Income', formatRupees(report['income'] as num)),
+      row('Expenses', formatRupees(report['expense'] as num)),
+      const Divider(),
+      Text('Who paid what', style: text.titleMedium),
+      for (final member in (report['members'] as List).cast<Json>())
+        ListTile(
+          title: Text(dashboard.names[member['user_id']] ?? 'Partner'),
+          subtitle: Text('Share: ${formatRupees(member['share'] as num)}'),
+          trailing: Text('Paid: ${formatRupees(member['paid'] as num)}'),
+        ),
+      const Divider(),
+      Text('Recent activity', style: text.titleMedium),
+      if (dashboard.recent.isEmpty)
+        const ListTile(title: Text('No income or expenses yet.')),
+      for (final item in dashboard.recent)
+        ListTile(
+          title: Text(item['description'] as String),
+          subtitle: Text(_date(item['occurred_at'] as String)),
+          trailing: Text(
+            '${item['type'] == 'income' ? '+' : '-'}'
+            '${formatRupees(item['amount'] as num)}',
+          ),
+        ),
+    ];
+  }
+
+  String _date(String value) {
+    final date = DateTime.parse(value).toLocal();
+    return '${date.day}/${date.month}/${date.year}';
   }
 }
