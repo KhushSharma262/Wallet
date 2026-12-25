@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'add_transaction_screen.dart';
+import 'approval_tile.dart';
 import 'dashboard_data.dart';
 import 'money.dart';
 
@@ -49,7 +50,7 @@ class HomeScreen extends ConsumerWidget {
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
-                children: _content(context, dashboard),
+                children: _content(context, ref, dashboard),
               ),
             ),
           ),
@@ -72,7 +73,11 @@ class HomeScreen extends ConsumerWidget {
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
-  List<Widget> _content(BuildContext context, DashboardData dashboard) {
+  List<Widget> _content(
+    BuildContext context,
+    WidgetRef ref,
+    DashboardData dashboard,
+  ) {
     final text = Theme.of(context).textTheme;
     final report = dashboard.report;
 
@@ -81,7 +86,23 @@ class HomeScreen extends ConsumerWidget {
           trailing: Text(value, style: text.titleMedium),
         );
 
+    final me = Supabase.instance.client.auth.currentUser!.id;
+
     return [
+      if (dashboard.pending.isNotEmpty) ...[
+        Text('Waiting for approval', style: text.titleMedium),
+        for (final request in dashboard.pending)
+          ApprovalTile(
+            key: ValueKey(request['id']),
+            id: request['id'] as String,
+            description: request['description'] as String,
+            amount: request['amount'] as num,
+            requester: dashboard.names[request['requested_by']] ?? 'Partner',
+            mine: request['requested_by'] == me,
+            onDecided: () => ref.invalidate(dashboardProvider),
+          ),
+        const Divider(),
+      ],
       Text('Balance this month', style: text.titleMedium),
       Text(formatRupees(report['balance'] as num), style: text.displaySmall),
       row('Income', formatRupees(report['income'] as num)),

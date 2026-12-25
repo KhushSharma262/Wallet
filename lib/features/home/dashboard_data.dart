@@ -4,11 +4,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 typedef Json = Map<String, dynamic>;
 
 class DashboardData {
-  const DashboardData(this.report, this.names, this.recent);
+  const DashboardData(this.report, this.names, this.recent, this.pending);
 
   final Json report; // result of the monthly_report function
   final Map<String, String> names; // user id -> display name
   final List<Json> recent;
+  final List<Json> pending; // expenses waiting for approval
 }
 
 final dashboardProvider = FutureProvider.autoDispose<DashboardData>(
@@ -40,6 +41,13 @@ final dashboardProvider = FutureProvider.autoDispose<DashboardData>(
         .order('occurred_at', ascending: false)
         .limit(10);
 
+    final pending = await client
+        .from('approval_requests')
+        .select('id, requested_by, amount, description')
+        .eq('status', 'pending')
+        .gt('expires_at', DateTime.now().toUtc().toIso8601String())
+        .order('created_at');
+
     return DashboardData(
       report,
       {
@@ -47,6 +55,7 @@ final dashboardProvider = FutureProvider.autoDispose<DashboardData>(
           user['id'] as String: user['display_name'] as String,
       },
       recent,
+      pending,
     );
   },
   retry: (_, _) => null,
