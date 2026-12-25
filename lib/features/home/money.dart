@@ -7,3 +7,13 @@ String formatRupees(num amount) {
   );
   return '${amount < 0 ? '-' : ''}₹$whole.${parts[1]}';
 }
+
+/// Returns an error message, or null if the amount can be saved.
+String? validateAmount(String? value) {
+  final text = (value ?? '').trim();
+  if (!RegExp(r'^\d{1,10}(\.\d{1,2})?$').hasMatch(text) ||
+      double.parse(text) <= 0) {
+    return 'Enter an amount above 0, with up to 2 decimals';
+  }
+  return null;
+}

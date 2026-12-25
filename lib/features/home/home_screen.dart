@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'add_transaction_screen.dart';
 import 'dashboard_data.dart';
 import 'money.dart';
 
@@ -28,6 +29,13 @@ class HomeScreen extends ConsumerWidget {
           ),
         ],
       ),
+      floatingActionButton: data.hasValue
+          ? FloatingActionButton.extended(
+              icon: const Icon(Icons.add),
+              label: const Text('Add entry'),
+              onPressed: () => _add(context, ref, data.requireValue.names),
+            )
+          : null,
       body: data.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => const Center(
@@ -40,7 +48,7 @@ class HomeScreen extends ConsumerWidget {
               constraints: const BoxConstraints(maxWidth: 600),
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
                 children: _content(context, dashboard),
               ),
             ),
@@ -48,6 +56,20 @@ class HomeScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _add(
+    BuildContext context,
+    WidgetRef ref,
+    Map<String, String> names,
+  ) async {
+    final message = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => AddTransactionScreen(names: names)),
+    );
+    if (message == null || !context.mounted) return;
+    ref.invalidate(dashboardProvider);
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   List<Widget> _content(BuildContext context, DashboardData dashboard) {
