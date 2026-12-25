@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../features/auth/auth_screen.dart';
-import '../features/home/home_screen.dart';
+import '../features/pairing/wallet_gate.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final auth = Supabase.instance.client.auth;
@@ -25,7 +25,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       return onLogin ? '/' : null;
     },
     routes: [
-      GoRoute(path: '/', builder: (context, state) => const HomeScreen()),
+      GoRoute(path: '/', builder: (context, state) => const WalletGate()),
       GoRoute(path: '/login', builder: (context, state) => const AuthScreen()),
     ],
   );
